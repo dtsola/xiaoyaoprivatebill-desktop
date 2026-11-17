@@ -99,6 +99,7 @@ pub async fn desktop_settings(state: State<'_, McpState>) -> Result<Value, Strin
     Ok(json!({
         "close_to_tray": desktop.close_to_tray,
         "language": desktop.language,
+        "auto_start": desktop.auto_start,
         "data_dir": state.data_dir(),
     }))
 }
@@ -108,6 +109,20 @@ pub async fn desktop_settings(state: State<'_, McpState>) -> Result<Value, Strin
 pub async fn set_close_to_tray(state: State<'_, McpState>, enabled: bool) -> Result<Value, String> {
     state.update_desktop(|desktop| desktop.close_to_tray = enabled)?;
     Ok(json!({ "close_to_tray": enabled }))
+}
+
+/// 更新「开机自启动」开关。
+///
+/// 先改系统登记，再落盘：系统侧失败时不留下「界面显示已开启但实际没开」的假象。
+#[tauri::command]
+pub async fn set_auto_start(
+    app: tauri::AppHandle,
+    state: State<'_, McpState>,
+    enabled: bool,
+) -> Result<Value, String> {
+    crate::autostart::set_enabled(&app, enabled)?;
+    state.update_desktop(|desktop| desktop.auto_start = enabled)?;
+    Ok(json!({ "auto_start": enabled }))
 }
 
 /// 用系统文件管理器打开数据目录。

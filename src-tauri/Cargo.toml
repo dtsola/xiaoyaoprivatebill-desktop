@@ -20,6 +20,7 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["sync", "time"] }
@@ -28,3 +29,7 @@ bill-parsers = { path = "../crates/bill-parsers" }
 bill-services = { path = "../crates/bill-services" }
 bill-api = { path = "../crates/bill-api" }
 bill-mcp = { path = "../crates/bill-mcp" }
+
+# macOS 登录项拉起检测：读取 kAEOpenApplication 事件上的登录项标记。
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"

@@ -1,5 +1,6 @@
 //! 小遥账单桌面版 Tauri 壳。
 
+mod autostart;
 mod commands;
 mod mcp_state;
 mod shell_i18n;
@@ -23,6 +24,12 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // 开机自启：macOS 用 AppleScript 登录项，登录项里显示应用名而非 Unix 可执行文件；
+        // 注册时带 `--autostart` 参数，Windows 注册表 Run 项据此识别开机拉起。
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::AppleScript,
+            Some(vec![autostart::AUTOSTART_ARG]),
+        ))
         .setup(|app| {
             // 数据目录固定为 <平台数据目录>/xiaoyaobill-desktop，与 identifier 解耦。
             let paths = DataPaths::from_data_root(&app.path().data_dir()?);
@@ -54,6 +61,10 @@ pub fn run() {
 
             tray::create_tray(app)?;
 
+            // 开机自启对账：设置里记着开启时，确保系统登记仍然存在。
+            let auto_start = app.state::<McpState>().desktop_settings().auto_start;
+            autostart::reconcile(app.handle(), auto_start);
+
             // 已明确选择过语言时，启动即同步托盘与窗口标题；
             // `system` 由前端读取系统语言后调用 apply_shell_language。
             let language = app.state::<McpState>().desktop_settings().language;
@@ -68,7 +79,10 @@ pub fn run() {
                 // macOS 走 titleBarStyle: Overlay，保留原生红绿灯。
                 #[cfg(target_os = "windows")]
                 let _ = window.set_decorations(false);
-                let _ = window.show();
+                // 开机自启拉起时不弹主窗口，直接驻留托盘。
+                if !autostart::launched_by_autostart() {
+                    let _ = window.show();
+                }
             }
             Ok(())
         })
@@ -80,6 +94,7 @@ pub fn run() {
             commands::mcp_rotate_token,
             commands::desktop_settings,
             commands::set_close_to_tray,
+            commands::set_auto_start,
             commands::open_data_dir,
             commands::storage_status,
             commands::open_storage_dir,

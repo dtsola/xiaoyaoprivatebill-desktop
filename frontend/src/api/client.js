@@ -36,6 +36,7 @@ export const api = {
   // ==================== 桌面设置 ====================
   desktopSettings: () => invoke('desktop_settings'),
   setCloseToTray: (enabled) => invoke('set_close_to_tray', { enabled }),
+  setAutoStart: (enabled) => invoke('set_auto_start', { enabled }),
   openDataDir: () => invoke('open_data_dir'),
   storageStatus: () => invoke('storage_status'),
   openStorageDir: (kind) => invoke('open_storage_dir', { kind }),

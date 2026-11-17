@@ -78,6 +78,9 @@ pub struct DesktopSettings {
     /// 界面语言偏好：`system` / `zh-CN` / `en-US`。
     #[serde(default = "default_language")]
     pub language: String,
+    /// 开机自启动，默认关闭。
+    #[serde(default)]
+    pub auto_start: bool,
 }
 
 fn default_language() -> String {
@@ -94,6 +97,7 @@ impl Default for DesktopSettings {
             close_to_tray: true,
             close_hint_shown: false,
             language: default_language(),
+            auto_start: false,
         }
     }
 }
@@ -166,6 +170,33 @@ mod tests {
         }"#;
         let settings: Settings = serde_json::from_str(legacy).expect("旧设置应可解析");
         assert_eq!(settings.desktop.language, "system");
+    }
+
+    #[test]
+    fn auto_start_defaults_to_off() {
+        let settings = Settings::default();
+        assert!(!settings.desktop.auto_start);
+    }
+
+    #[test]
+    fn legacy_settings_without_auto_start_stay_off() {
+        let legacy = r#"{
+            "schema_version": 1,
+            "desktop": {"close_to_tray": true, "close_hint_shown": false, "language": "system"},
+            "mcp": {"enabled": false, "port": 17650},
+            "data": {"parity_filenames": true, "snapshot_before_clear": true}
+        }"#;
+        let settings: Settings = serde_json::from_str(legacy).expect("旧设置应可解析");
+        assert!(!settings.desktop.auto_start);
+    }
+
+    #[test]
+    fn auto_start_round_trips_through_json() {
+        let mut settings = Settings::default();
+        settings.desktop.auto_start = true;
+        let text = serde_json::to_string(&settings).unwrap();
+        let parsed: Settings = serde_json::from_str(&text).unwrap();
+        assert!(parsed.desktop.auto_start);
     }
 
     #[test]

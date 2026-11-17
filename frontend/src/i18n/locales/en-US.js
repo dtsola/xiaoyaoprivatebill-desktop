@@ -560,7 +560,12 @@ export default {
       quit: 'Quit when closing',
       minimizedToast: 'Closing the window will minimize it to the tray',
       quitToast: 'Closing the window will quit the app',
-      saveFailed: 'Failed to save settings'
+      saveFailed: 'Failed to save settings',
+      autoStart: 'Start at login',
+      autoStartDesc: 'Launch automatically after sign-in and stay in the tray',
+      autoStartOn: 'Auto-start enabled',
+      autoStartOff: 'Auto-start disabled',
+      autoStartFailed: 'Failed to update auto-start'
     },
     mcp: {
       status: 'Status',

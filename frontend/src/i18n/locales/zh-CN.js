@@ -560,7 +560,12 @@ export default {
       quit: '关闭窗口时直接退出',
       minimizedToast: '关闭窗口将最小化到托盘',
       quitToast: '关闭窗口将直接退出',
-      saveFailed: '设置失败'
+      saveFailed: '设置失败',
+      autoStart: '开机自动启动',
+      autoStartDesc: '开机后自动启动并直接驻留托盘，不弹出主窗口',
+      autoStartOn: '已开启开机自启',
+      autoStartOff: '已关闭开机自启',
+      autoStartFailed: '开机自启设置失败'
     },
     mcp: {
       status: '状态',

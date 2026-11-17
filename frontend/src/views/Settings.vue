@@ -183,6 +183,22 @@
             {{ desktop.close_to_tray ? t('settings.desktop.minimize') : t('settings.desktop.quit') }}
           </button>
         </div>
+        <div class="desktop-row desktop-row-autostart">
+          <div class="desktop-row-text">
+            <span class="mcp-label">{{ t('settings.desktop.autoStart') }}</span>
+            <span class="desktop-row-desc">{{ t('settings.desktop.autoStartDesc') }}</span>
+          </div>
+          <button
+            class="switch-row"
+            :class="{ on: desktop.auto_start }"
+            role="switch"
+            :aria-checked="desktop.auto_start"
+            :aria-label="t('settings.desktop.autoStart')"
+            @click="toggleAutoStart"
+          >
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -332,6 +348,7 @@ const wechatDragging = ref(false)
 const desktop = ref({
   close_to_tray: true,
   language: 'system',
+  auto_start: false,
   data_dir: ''
 })
 
@@ -448,6 +465,21 @@ async function changeLanguage(preference) {
   } catch (error) {
     desktop.value = { ...desktop.value, language: previous }
     uiStore.showError(`${t('settings.language.failed')}: ${error.message}`)
+  }
+}
+
+async function toggleAutoStart() {
+  const next = !desktop.value.auto_start
+  const previous = desktop.value.auto_start
+  desktop.value = { ...desktop.value, auto_start: next }
+  try {
+    await api.setAutoStart(next)
+    uiStore.showSuccess(
+      next ? t('settings.desktop.autoStartOn') : t('settings.desktop.autoStartOff')
+    )
+  } catch (error) {
+    desktop.value = { ...desktop.value, auto_start: previous }
+    uiStore.showError(`${t('settings.desktop.autoStartFailed')}: ${error.message}`)
   }
 }
 
@@ -1427,5 +1459,58 @@ async function handleClearAllData() {
 .storage-value {
   color: #111827;
   font-size: 13px;
+}
+
+.desktop-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.desktop-row-desc {
+  color: var(--secondary-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 开关：与分享海报的金额开关保持同一套视觉 */
+.switch-row {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.switch-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #e2e2e7;
+  transition: background 0.2s ease;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.switch-row.on .switch-track {
+  background: #007aff;
+}
+
+.switch-row.on .switch-thumb {
+  transform: translateX(16px);
 }
 </style>

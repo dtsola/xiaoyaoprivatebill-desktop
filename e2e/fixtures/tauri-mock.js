@@ -280,6 +280,7 @@ export function installTauriMock(fixtures = {}) {
   let nextCallbackId = 1
 
   let closeToTray = true
+  let autoStart = false
   let mcpEnabled = false
   const mcpStatus = () => ({
     enabled: mcpEnabled,
@@ -313,8 +314,13 @@ export function installTauriMock(fixtures = {}) {
       return {
         close_to_tray: closeToTray,
         language,
+        auto_start: autoStart,
         data_dir: 'C:/Users/demo/AppData/Roaming/xiaoyaobill-desktop'
       }
+    }
+    if (cmd === 'set_auto_start') {
+      autoStart = Boolean(args?.enabled)
+      return { auto_start: autoStart }
     }
     if (cmd === 'set_close_to_tray') {
       closeToTray = Boolean(args?.enabled)

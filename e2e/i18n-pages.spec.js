@@ -65,7 +65,7 @@ const PAGES = [
     hash: '#/settings',
     name: 'settings',
     title: 'Settings',
-    checks: ['Bill files', 'Data management', 'Storage & audit', 'Desktop', 'Language']
+    checks: ['Bill files', 'Data management', 'Storage & audit', 'Desktop', 'Language', 'Start at login']
   },
   {
     hash: '#/agent',
