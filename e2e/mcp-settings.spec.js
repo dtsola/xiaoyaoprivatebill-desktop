@@ -86,7 +86,24 @@ test('接入页展示小遥Claw 接入步骤与官网入口', async ({ page }) =
   await expect(guide.locator('.claw-step')).toHaveCount(4)
   await expect(guide).toContainText('小遥应用')
   await expect(guide).toContainText('绑定智能体')
-  await expect(guide).toContainText('帮我记一笔')
+  await expect(guide).toContainText('哪类花得最多')
+
+  // 每一步配一张实操截图，且图片确实加载成功
+  const shots = guide.locator('.claw-step-shot img')
+  await expect(shots).toHaveCount(4)
+  for (let index = 0; index < 4; index += 1) {
+    await expect
+      .poll(() =>
+        shots.nth(index).evaluate((img) => img.complete && img.naturalWidth > 0)
+      )
+      .toBe(true)
+  }
+
+  // 点击截图放大，点关闭按钮收起
+  await shots.first().click()
+  await expect(page.locator('.claw-preview img')).toBeVisible()
+  await page.locator('.claw-preview-close').click()
+  await expect(page.locator('.claw-preview')).toHaveCount(0)
 
   await guide.getByRole('button', { name: '打开小遥Claw 官网' }).click()
   await expect

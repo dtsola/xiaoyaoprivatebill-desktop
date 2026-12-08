@@ -258,6 +258,17 @@
             <div class="claw-step-body">
               <strong>{{ t('settings.claw.step1Title') }}</strong>
               <p>{{ t('settings.claw.step1Desc') }}</p>
+              <button
+                type="button"
+                class="claw-step-shot"
+                @click="previewShot = CLAW_SHOTS[1]"
+              >
+                <img
+                  :src="CLAW_SHOTS[1]"
+                  :alt="t('settings.claw.step1Title')"
+                  loading="lazy"
+                />
+              </button>
             </div>
           </li>
           <li class="claw-step">
@@ -265,6 +276,17 @@
             <div class="claw-step-body">
               <strong>{{ t('settings.claw.step2Title') }}</strong>
               <p>{{ t('settings.claw.step2Desc') }}</p>
+              <button
+                type="button"
+                class="claw-step-shot"
+                @click="previewShot = CLAW_SHOTS[2]"
+              >
+                <img
+                  :src="CLAW_SHOTS[2]"
+                  :alt="t('settings.claw.step2Title')"
+                  loading="lazy"
+                />
+              </button>
             </div>
           </li>
           <li class="claw-step">
@@ -272,6 +294,17 @@
             <div class="claw-step-body">
               <strong>{{ t('settings.claw.step3Title') }}</strong>
               <p>{{ t('settings.claw.step3Desc') }}</p>
+              <button
+                type="button"
+                class="claw-step-shot"
+                @click="previewShot = CLAW_SHOTS[3]"
+              >
+                <img
+                  :src="CLAW_SHOTS[3]"
+                  :alt="t('settings.claw.step3Title')"
+                  loading="lazy"
+                />
+              </button>
             </div>
           </li>
           <li class="claw-step">
@@ -279,6 +312,17 @@
             <div class="claw-step-body">
               <strong>{{ t('settings.claw.step4Title') }}</strong>
               <p>{{ t('settings.claw.step4Desc') }}</p>
+              <button
+                type="button"
+                class="claw-step-shot"
+                @click="previewShot = CLAW_SHOTS[4]"
+              >
+                <img
+                  :src="CLAW_SHOTS[4]"
+                  :alt="t('settings.claw.step4Title')"
+                  loading="lazy"
+                />
+              </button>
             </div>
           </li>
         </ol>
@@ -286,6 +330,19 @@
           <button class="mcp-btn" @click="openClawSite">{{ t('settings.claw.site') }}</button>
           <span>{{ t('settings.claw.runningHint') }}</span>
         </div>
+      </div>
+
+      <!-- 截图放大预览：点任意一步的实操图打开 -->
+      <div v-if="previewShot" class="claw-preview" @click.self="previewShot = null">
+        <button
+          type="button"
+          class="claw-preview-close"
+          :aria-label="t('settings.claw.closePreview')"
+          @click="previewShot = null"
+        >
+          ×
+        </button>
+        <img :src="previewShot" alt="" />
       </div>
     </div>
   </div>
@@ -374,7 +431,21 @@ let unlistenMcp = null
 // 总文件数
 const totalFileCount = computed(() => alipayFiles.value.length + wechatFiles.value.length)
 
+// 接入引导的实操截图：一张图对应一步，点击可放大
+const CLAW_SHOTS = {
+  1: '/images/claw/01-allow.png',
+  2: '/images/claw/02-apps.png',
+  3: '/images/claw/03-binding.png',
+  4: '/images/claw/04-chat.png'
+}
+const previewShot = ref(null)
+
+function closePreviewOnEsc(event) {
+  if (event.key === 'Escape') previewShot.value = null
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', closePreviewOnEsc)
   if (!props.agentOnly) {
     await loadFiles()
     await listenDragDrop()
@@ -388,6 +459,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', closePreviewOnEsc)
   if (unlistenDragDrop) {
     unlistenDragDrop()
     unlistenDragDrop = null
@@ -1283,48 +1355,31 @@ async function handleClearAllData() {
   border-radius: 4px;
 }
 
-.claw-shots-title {
-  margin: 20px 0 8px;
-  color: #6b7280;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.claw-shots {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.claw-shot {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* 每步配一张实操截图：卡片内等比铺满，点击放大 */
+.claw-step-shot {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
   padding: 0;
   background: none;
   border: 0;
   cursor: zoom-in;
 }
 
-.claw-shot img {
+.claw-step-shot img {
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
   background: #f5f5f7;
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border-radius: 8px;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.claw-shot:hover img {
+.claw-step-shot:hover img {
   transform: translateY(-1px);
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-}
-
-.claw-shot span {
-  color: #6b7280;
-  font-size: 12px;
-  text-align: center;
 }
 
 .claw-preview {
@@ -1377,8 +1432,7 @@ async function handleClearAllData() {
 }
 
 @media (max-width: 900px) {
-  .claw-steps,
-  .claw-shots {
+  .claw-steps {
     grid-template-columns: 1fr;
   }
 }

@@ -599,9 +599,10 @@ export default {
       step3Title: '绑定智能体',
       step3Desc: '默认全部智能体可用；也可以只给指定的几个。',
       step4Title: '直接对话',
-      step4Desc: '在会话里说「帮我记一笔 28 元午饭」或「本月花了多少」。',
+      step4Desc: '在会话里说「今年哪类花得最多」或「本月支出对比上月」。',
       site: '打开小遥Claw 官网',
       runningHint: '保持开关打开，小遥Claw 才能读取账单数据。',
+      closePreview: '关闭截图预览',
       openSiteFailed: '打开小遥Claw 官网失败'
     },
     errors: {

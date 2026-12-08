@@ -599,9 +599,10 @@ export default {
       step3Title: 'Bind agents',
       step3Desc: 'All agents can use it by default; you can limit it to specific ones.',
       step4Title: 'Just ask',
-      step4Desc: '“Log ¥28 for lunch” or “How much did I spend this month?”',
+      step4Desc: '“Which category cost the most this year?” or “Compare this month with last month.”',
       site: 'Open XiaoyaoClaw website',
       runningHint: 'Keep the switch on so XiaoyaoClaw can read your bills.',
+      closePreview: 'Close screenshot preview',
       openSiteFailed: 'Could not open the XiaoyaoClaw website'
     },
     errors: {
