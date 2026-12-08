@@ -1,6 +1,6 @@
 {
   "name": "xiaoyao-private-bill-analyzer",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "小遥账单助手 - 前端项目",
   "type": "module",
   "scripts": {
