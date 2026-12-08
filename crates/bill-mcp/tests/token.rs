@@ -47,6 +47,22 @@ fn ensure_token_is_stable_across_calls() {
 }
 
 #[test]
+fn ensure_token_refreshes_metadata_but_keeps_token() {
+    let (_dir, paths) = setup();
+    let token = rotate_token(&paths, 18101, "1.2.0").expect("先写一份");
+
+    // 升级后端口 / 版本都变了：token 保持不变，其它字段刷新
+    let again = ensure_token(&paths, 18200, "1.3.0").expect("刷新");
+    assert_eq!(again, token);
+
+    let contract = read(&paths).expect("文件");
+    assert_eq!(contract.version, "1.3.0");
+    assert_eq!(contract.mcp_url, "http://127.0.0.1:18200/mcp");
+    assert!(contract.allowed);
+}
+
+
+#[test]
 fn rotate_token_replaces_value() {
     let (_dir, paths) = setup();
     let first = ensure_token(&paths, 18101, "1.3.0").expect("首次");

@@ -91,13 +91,11 @@ pub fn remove(paths: &DataPaths) -> Result<(), String> {
 /// 「用户点了开启」或「服务启动」时用这个函数。
 pub fn ensure_token(paths: &DataPaths, port: u16, version: &str) -> Result<String, String> {
     if let Some(contract) = read(paths) {
-        if contract.allowed {
-            return Ok(contract.token);
-        }
-        // 文件在但未允许：沿用旧 token 恢复允许状态
-        let restored = EcosystemContract::new(contract.token, true, port, version);
-        write(paths, &restored)?;
-        return Ok(restored.token);
+        // 已有 token 一律复用；但版本 / 端口可能已经变了，整份重写一次
+        // （只改非凭据字段，token 不动）
+        let refreshed = EcosystemContract::new(contract.token, true, port, version);
+        write(paths, &refreshed)?;
+        return Ok(refreshed.token);
     }
 
     let token = crate::token::random_hex()
