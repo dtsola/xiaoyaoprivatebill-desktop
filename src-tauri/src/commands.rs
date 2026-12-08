@@ -24,7 +24,10 @@ pub async fn mcp_status(state: State<'_, McpState>) -> Result<Value, String> {
     Ok(state.status())
 }
 
-/// 开启/关闭 MCP 服务。
+/// 允许 / 禁止小遥Claw 使用。
+///
+/// 允许：写约定文件（含 token）→ 起服务；
+/// 禁止：停服务 → 删约定文件（小遥Claw 侧随即显示「未允许」）。
 #[tauri::command]
 pub async fn mcp_set_enabled(
     app: tauri::AppHandle,
@@ -32,22 +35,29 @@ pub async fn mcp_set_enabled(
     enabled: bool,
 ) -> Result<Value, String> {
     if enabled {
-        let token = bill_mcp::token::ensure_token(&state.runtime.paths)?;
+        let port = state.mcp_settings().port;
+        bill_mcp::ecosystem::ensure_token(&state.runtime.paths, port, &state.app_version)?;
         state.update_mcp(|mcp| mcp.enabled = true)?;
-        match state.manager.start(&token).await {
+        match state
+            .manager
+            .start(bill_mcp::Auth::from_file(bill_mcp::ecosystem::file_path(
+                &state.runtime.paths,
+            )))
+            .await
+        {
             Ok(()) => {
                 state.update_mcp(|mcp| mcp.last_error = None)?;
             }
             Err(error) => {
+                // 允许状态保留：小遥Claw 侧显示「未运行」，用户重试即可；
+                // 悄悄改回「未允许」会让两边状态对不上。
                 let message = error.to_string();
-                state.update_mcp(|mcp| {
-                    mcp.enabled = false;
-                    mcp.last_error = Some(message);
-                })?;
+                state.update_mcp(|mcp| mcp.last_error = Some(message))?;
             }
         }
     } else {
         state.manager.stop().await;
+        bill_mcp::ecosystem::remove(&state.runtime.paths)?;
         state.update_mcp(|mcp| {
             mcp.enabled = false;
             mcp.last_error = None;
@@ -59,37 +69,68 @@ pub async fn mcp_set_enabled(
     Ok(status)
 }
 
-/// 客户端配置：端点 + Token。
+/// 修改端口；运行中则按新端口重启，并同步约定文件里的地址。
 #[tauri::command]
-pub async fn mcp_config(state: State<'_, McpState>) -> Result<Value, String> {
-    let token = bill_mcp::token::ensure_token(&state.runtime.paths)?;
-    let mcp = state.mcp_settings();
-    Ok(json!({
-        "endpoint": format!("http://127.0.0.1:{}/mcp", mcp.port),
-        "token": token,
-    }))
+pub async fn mcp_set_port(
+    app: tauri::AppHandle,
+    state: State<'_, McpState>,
+    port: u16,
+) -> Result<Value, String> {
+    if !(1024..=65535).contains(&port) {
+        return Err("端口需要在 1024-65535 之间".to_owned());
+    }
+
+    let was_running = state.manager.is_running();
+    if was_running {
+        state.manager.stop().await;
+    }
+
+    state.update_mcp(|mcp| {
+        mcp.port = port;
+        mcp.last_error = None;
+    })?;
+    state.manager.set_port(port);
+    bill_mcp::ecosystem::sync_port(&state.runtime.paths, port)?;
+
+    if was_running {
+        let outcome = state
+            .manager
+            .start(bill_mcp::Auth::from_file(bill_mcp::ecosystem::file_path(
+                &state.runtime.paths,
+            )))
+            .await;
+        if let Err(error) = outcome {
+            let message = error.to_string();
+            state.update_mcp(|mcp| mcp.last_error = Some(message))?;
+        }
+    }
+
+    let status = state.status();
+    let _ = tauri::Emitter::emit(&app, "desktop://mcp-status", status.clone());
+    Ok(status)
 }
 
-/// 轮换 Token；运行中则重启服务。
+/// 轮换密钥；运行中则重启服务。
+///
+/// 小遥Claw 侧按 mtime 重读约定文件，下一次调用自动用新 token。
 #[tauri::command]
 pub async fn mcp_rotate_token(state: State<'_, McpState>) -> Result<Value, String> {
     let was_running = state.manager.is_running();
     if was_running {
         state.manager.stop().await;
     }
-    let token = bill_mcp::token::rotate_token(&state.runtime.paths)?;
+    let port = state.mcp_settings().port;
+    bill_mcp::ecosystem::rotate_token(&state.runtime.paths, port, &state.app_version)?;
     if was_running {
         state
             .manager
-            .start(&token)
+            .start(bill_mcp::Auth::from_file(bill_mcp::ecosystem::file_path(
+                &state.runtime.paths,
+            )))
             .await
             .map_err(|error| error.to_string())?;
     }
-    let mcp = state.mcp_settings();
-    Ok(json!({
-        "endpoint": format!("http://127.0.0.1:{}/mcp", mcp.port),
-        "token": token,
-    }))
+    Ok(state.status())
 }
 
 /// 桌面设置：关闭行为与数据目录。

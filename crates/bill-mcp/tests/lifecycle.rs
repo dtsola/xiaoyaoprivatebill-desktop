@@ -4,6 +4,7 @@ use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
 
 use bill_mcp::lifecycle::{McpManager, McpStartError};
+use bill_mcp::Auth;
 
 fn runtime() -> std::sync::Arc<bill_api::Runtime> {
     let dir = tempfile::tempdir().expect("临时目录");
@@ -22,7 +23,7 @@ const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789a
 #[tokio::test]
 async fn start_accepts_connections_and_stop_releases_port() {
     let manager = McpManager::new(runtime(), 0);
-    manager.start(TOKEN).await.expect("启动");
+    manager.start(Auth::new(TOKEN)).await.expect("启动");
 
     assert!(manager.is_running());
     let port = manager.local_port().expect("实际端口");
@@ -60,7 +61,7 @@ async fn occupied_port_returns_chinese_error_without_panic() {
     let port = occupied.local_addr().expect("地址").port();
 
     let manager = McpManager::new(runtime(), port);
-    let error = manager.start(TOKEN).await.expect_err("端口占用应失败");
+    let error = manager.start(Auth::new(TOKEN)).await.expect_err("端口占用应失败");
 
     assert_eq!(error, McpStartError::PortInUse(port));
     assert_eq!(error.to_string(), format!("MCP 端口 {port} 已被占用"));
@@ -72,9 +73,9 @@ async fn start_is_idempotent_and_stop_without_start_is_safe() {
     let manager = McpManager::new(runtime(), 0);
     manager.stop().await;
 
-    manager.start(TOKEN).await.expect("首次启动");
+    manager.start(Auth::new(TOKEN)).await.expect("首次启动");
     let port = manager.local_port().expect("端口");
-    manager.start(TOKEN).await.expect("重复启动应幂等");
+    manager.start(Auth::new(TOKEN)).await.expect("重复启动应幂等");
 
     assert_eq!(manager.local_port(), Some(port), "重复启动不应换端口");
     manager.stop().await;

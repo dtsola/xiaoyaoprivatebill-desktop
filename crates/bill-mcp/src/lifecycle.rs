@@ -9,7 +9,8 @@ use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
-use crate::router_with_token;
+use crate::auth::Auth;
+use crate::router_with_auth;
 
 /// 停止服务的最长等待时间。
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
@@ -40,10 +41,10 @@ struct McpHandle {
     join: JoinHandle<()>,
 }
 
-/// MCP 服务管理器：固定端口、重复启动幂等、停止后释放端口。
+/// MCP 服务管理器：端口可改、重复启动幂等、停止后释放端口。
 pub struct McpManager {
     runtime: Arc<Runtime>,
-    port: u16,
+    port: Mutex<u16>,
     running: Mutex<Option<McpHandle>>,
 }
 
@@ -52,14 +53,21 @@ impl McpManager {
     pub fn new(runtime: Arc<Runtime>, port: u16) -> Self {
         Self {
             runtime,
-            port,
+            port: Mutex::new(port),
             running: Mutex::new(None),
         }
     }
 
     /// 配置的端口。
     pub fn port(&self) -> u16 {
-        self.port
+        self.port.lock().map(|guard| *guard).unwrap_or(0)
+    }
+
+    /// 修改端口；调用方负责先 [`Self::stop`]，下一次 [`Self::start`] 生效。
+    pub fn set_port(&self, port: u16) {
+        if let Ok(mut guard) = self.port.lock() {
+            *guard = port;
+        }
     }
 
     /// 实际监听端口；未运行时为 `None`。
@@ -79,16 +87,17 @@ impl McpManager {
     }
 
     /// 启动服务；已在运行时直接返回成功。
-    pub async fn start(&self, token: &str) -> Result<(), McpStartError> {
+    pub async fn start(&self, auth: Auth) -> Result<(), McpStartError> {
         if self.is_running() {
             return Ok(());
         }
 
-        let listener = TcpListener::bind(("127.0.0.1", self.port))
+        let configured = self.port();
+        let listener = TcpListener::bind(("127.0.0.1", configured))
             .await
             .map_err(|error| {
                 if error.kind() == std::io::ErrorKind::AddrInUse {
-                    McpStartError::PortInUse(self.port)
+                    McpStartError::PortInUse(configured)
                 } else {
                     McpStartError::Server(error.to_string())
                 }
@@ -98,7 +107,7 @@ impl McpManager {
             .map_err(|error| McpStartError::Server(error.to_string()))?
             .port();
 
-        let app = router_with_token(self.runtime.clone(), token);
+        let app = router_with_auth(self.runtime.clone(), auth);
         let (shutdown, receiver) = oneshot::channel();
         let join = tokio::spawn(async move {
             let _ = axum::serve(listener, app)

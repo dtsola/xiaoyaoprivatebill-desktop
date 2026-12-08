@@ -117,14 +117,14 @@ pub struct McpSettings {
 }
 
 fn default_mcp_port() -> u16 {
-    17650
+    18101
 }
 
 impl Default for McpSettings {
     fn default() -> Self {
         Self {
             enabled: false,
-            port: 17650,
+            port: 18101,
             last_error: None,
         }
     }
@@ -165,7 +165,7 @@ mod tests {
         let legacy = r#"{
             "schema_version": 1,
             "desktop": {"close_to_tray": false, "close_hint_shown": true},
-            "mcp": {"enabled": false, "port": 17650},
+            "mcp": {"enabled": false, "port": 18101},
             "data": {"parity_filenames": true, "snapshot_before_clear": true}
         }"#;
         let settings: Settings = serde_json::from_str(legacy).expect("旧设置应可解析");
@@ -183,7 +183,7 @@ mod tests {
         let legacy = r#"{
             "schema_version": 1,
             "desktop": {"close_to_tray": true, "close_hint_shown": false, "language": "system"},
-            "mcp": {"enabled": false, "port": 17650},
+            "mcp": {"enabled": false, "port": 18101},
             "data": {"parity_filenames": true, "snapshot_before_clear": true}
         }"#;
         let settings: Settings = serde_json::from_str(legacy).expect("旧设置应可解析");

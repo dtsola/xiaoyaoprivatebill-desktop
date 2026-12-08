@@ -37,7 +37,11 @@ pub fn run() {
 
             let runtime = Arc::new(bill_api::Runtime::new(paths.clone()));
             app.manage(runtime.clone());
-            let mcp_state = McpState::new(runtime, &paths);
+            let mcp_state = McpState::new(
+                runtime,
+                &paths,
+                app.package_info().version.to_string(),
+            );
             let start_mcp = mcp_state.enabled();
             app.manage(mcp_state);
 
@@ -46,15 +50,16 @@ pub fn run() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     let state = handle.state::<McpState>();
-                    if let Ok(token) = bill_mcp::token::ensure_token(&state.runtime.paths) {
-                        let outcome = state.manager.start(&token).await;
+                    let port = state.mcp_settings().port;
+                    if let Ok(_token) = bill_mcp::ecosystem::ensure_token(&state.runtime.paths, port, &state.app_version) {
+                        let outcome = state
+                            .manager
+                            .start(bill_mcp::Auth::from_file(bill_mcp::ecosystem::file_path(
+                                &state.runtime.paths,
+                            )))
+                            .await;
                         let message = outcome.err().map(|error| error.to_string());
-                        let _ = state.update_mcp(|mcp| {
-                            if message.is_some() {
-                                mcp.enabled = false;
-                            }
-                            mcp.last_error = message;
-                        });
+                        let _ = state.update_mcp(|mcp| mcp.last_error = message);
                     }
                 });
             }
@@ -90,7 +95,7 @@ pub fn run() {
             commands::api_request,
             commands::mcp_status,
             commands::mcp_set_enabled,
-            commands::mcp_config,
+            commands::mcp_set_port,
             commands::mcp_rotate_token,
             commands::desktop_settings,
             commands::set_close_to_tray,

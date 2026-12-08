@@ -70,8 +70,8 @@ const PAGES = [
   {
     hash: '#/agent',
     name: 'agent',
-    title: 'AI Agent',
-    checks: ['Status', 'Endpoint', 'Enable MCP service', 'Connect XiaoyaoClaw']
+    title: 'XiaoyaoClaw integration',
+    checks: ['Status', 'Port', 'Allow XiaoyaoClaw', 'Connect XiaoyaoClaw']
   },
   {
     hash: '#/about-author',

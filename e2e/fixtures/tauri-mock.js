@@ -282,12 +282,15 @@ export function installTauriMock(fixtures = {}) {
   let closeToTray = true
   let autoStart = false
   let mcpEnabled = false
+  let mcpPort = 18101
+  let mcpError = null
   const mcpStatus = () => ({
     enabled: mcpEnabled,
+    allowed: mcpEnabled,
     running: mcpEnabled,
-    port: 17650,
-    endpoint: 'http://127.0.0.1:17650/mcp',
-    last_error: null
+    port: mcpPort,
+    endpoint: `http://127.0.0.1:${mcpPort}/mcp`,
+    last_error: mcpError
   })
 
   let maximized = false
@@ -344,13 +347,17 @@ export function installTauriMock(fixtures = {}) {
     if (cmd === 'mcp_status') return mcpStatus()
     if (cmd === 'mcp_set_enabled') {
       mcpEnabled = Boolean(args?.enabled)
+      mcpError = null
       return mcpStatus()
     }
-    if (cmd === 'mcp_config') {
-      return { endpoint: mcpStatus().endpoint, token: 'a'.repeat(64) }
+    if (cmd === 'mcp_set_port') {
+      mcpPort = Number(args?.port) || mcpPort
+      mcpError = null
+      return mcpStatus()
     }
     if (cmd === 'mcp_rotate_token') {
-      return { endpoint: mcpStatus().endpoint, token: 'b'.repeat(64) }
+      mcpError = null
+      return mcpStatus()
     }
     if (cmd === 'api_request') {
       const req = args?.req ?? {}

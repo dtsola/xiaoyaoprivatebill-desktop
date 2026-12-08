@@ -260,6 +260,11 @@ Web 版在本期冻结，仅修复安全问题；新功能只进桌面版。
 
 ## 6. MCP 功能需求
 
+> **2026-12-08 变更（小遥Claw 集成）**：本章描述的「通用 MCP 客户端接入」已被取代。
+> 现在只接受**小遥Claw** 调用：连接参数由约定文件 `<数据根>/xiaoyao-ecosystem/xiaoyaoprivatebill.json`
+> 提供（token / mcpUrl / allowed），默认端口改为 **18101**，请求需带 `X-Xiaoyao-Account-Id`；
+> 不再向用户展示 Token 或手动配置 JSON。以下内容仅作历史设计参考。
+
 ### 6.1 基本约定
 
 | 项 | 值 |

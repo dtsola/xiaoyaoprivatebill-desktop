@@ -43,10 +43,10 @@ export const api = {
   setLanguage: (preference, locale) => invoke('set_language', { preference, locale }),
   applyShellLanguage: (locale) => invoke('apply_shell_language', { locale }),
 
-  // ==================== MCP 服务 ====================
+  // ==================== 小遥Claw 集成 ====================
   mcpStatus: () => invoke('mcp_status'),
   mcpSetEnabled: (enabled) => invoke('mcp_set_enabled', { enabled }),
-  mcpConfig: () => invoke('mcp_config'),
+  mcpSetPort: (port) => invoke('mcp_set_port', { port }),
   mcpRotateToken: () => invoke('mcp_rotate_token'),
 
   // ==================== 分享海报 ====================

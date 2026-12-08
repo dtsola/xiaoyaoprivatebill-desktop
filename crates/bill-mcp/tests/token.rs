@@ -1,11 +1,14 @@
-//! P4-1 契约测试：MCP Token 生成、持久化与轮换。
+//! 约定文件契约测试：token 生成、落盘、轮换与删除。
+//!
+//! 2026-12-08（小遥Claw 集成）起 token 不再单独写 `mcp_token` 文件，
+//! 只存在于 `xiaoyao-ecosystem/xiaoyaoprivatebill.json`。
 
 use bill_core::DataPaths;
-use bill_mcp::token::{ensure_token, read_token, rotate_token};
+use bill_mcp::ecosystem::{ensure_token, file_path, read, remove, rotate_token};
 
 fn setup() -> (tempfile::TempDir, DataPaths) {
     let dir = tempfile::tempdir().expect("临时目录");
-    let paths = DataPaths::new(dir.path().to_path_buf());
+    let paths = DataPaths::from_data_root(dir.path());
     paths.ensure_layout().expect("创建布局");
     (dir, paths)
 }
@@ -13,18 +16,32 @@ fn setup() -> (tempfile::TempDir, DataPaths) {
 #[test]
 fn ensure_token_creates_64_hex_chars() {
     let (_dir, paths) = setup();
-    let token = ensure_token(&paths).expect("生成 Token");
+    let token = ensure_token(&paths, 18101, "1.3.0").expect("生成 Token");
 
     assert_eq!(token.len(), 64, "32 字节随机数应为 64 位十六进制");
     assert!(token.chars().all(|c| c.is_ascii_hexdigit()));
-    assert_eq!(read_token(&paths).as_deref(), Some(token.as_str()));
+    assert_eq!(read(&paths).expect("文件").token, token);
+}
+
+#[test]
+fn contract_file_lives_in_shared_ecosystem_dir() {
+    let (_dir, paths) = setup();
+    ensure_token(&paths, 18101, "1.3.0").expect("生成 Token");
+
+    let path = file_path(&paths);
+    assert!(path.ends_with("xiaoyao-ecosystem/xiaoyaoprivatebill.json"));
+    assert_eq!(
+        read(&paths).expect("文件").mcp_url,
+        "http://127.0.0.1:18101/mcp"
+    );
+    assert!(read(&paths).expect("文件").allowed);
 }
 
 #[test]
 fn ensure_token_is_stable_across_calls() {
     let (_dir, paths) = setup();
-    let first = ensure_token(&paths).expect("首次");
-    let second = ensure_token(&paths).expect("再次");
+    let first = ensure_token(&paths, 18101, "1.3.0").expect("首次");
+    let second = ensure_token(&paths, 18101, "1.3.0").expect("再次");
 
     assert_eq!(first, second, "已有 Token 不得被覆盖");
 }
@@ -32,18 +49,28 @@ fn ensure_token_is_stable_across_calls() {
 #[test]
 fn rotate_token_replaces_value() {
     let (_dir, paths) = setup();
-    let first = ensure_token(&paths).expect("首次");
-    let rotated = rotate_token(&paths).expect("轮换");
+    let first = ensure_token(&paths, 18101, "1.3.0").expect("首次");
+    let rotated = rotate_token(&paths, 18101, "1.3.0").expect("轮换");
 
     assert_ne!(first, rotated);
-    assert_eq!(read_token(&paths).as_deref(), Some(rotated.as_str()));
+    assert_eq!(read(&paths).expect("文件").token, rotated);
 }
 
 #[test]
-fn read_token_returns_none_when_missing_or_blank() {
+fn read_returns_none_when_missing_or_blank() {
     let (_dir, paths) = setup();
-    assert_eq!(read_token(&paths), None);
+    assert!(read(&paths).is_none());
 
-    std::fs::write(paths.mcp_token_file(), "  \n").expect("写入空白");
-    assert_eq!(read_token(&paths), None);
+    let path = file_path(&paths);
+    std::fs::create_dir_all(path.parent().expect("父目录")).expect("建目录");
+    std::fs::write(&path, r#"{"token":"  "}"#).expect("空白 token");
+    assert!(read(&paths).is_none());
+}
+
+#[test]
+fn remove_deletes_contract() {
+    let (_dir, paths) = setup();
+    ensure_token(&paths, 18101, "1.3.0").expect("首次");
+    remove(&paths).expect("删除");
+    assert!(read(&paths).is_none());
 }

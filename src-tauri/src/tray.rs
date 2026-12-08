@@ -107,16 +107,20 @@ fn toggle_mcp(handle: AppHandle) {
         let state = handle.state::<McpState>();
         let next = !state.enabled();
         if next {
-            if let Ok(token) = bill_mcp::token::ensure_token(&state.runtime.paths) {
-                let outcome = state.manager.start(&token).await;
+            let port = state.mcp_settings().port;
+            if let Ok(_token) = bill_mcp::ecosystem::ensure_token(&state.runtime.paths, port, &state.app_version) {
+                let outcome = state
+                    .manager
+                    .start(bill_mcp::Auth::from_file(bill_mcp::ecosystem::file_path(
+                        &state.runtime.paths,
+                    )))
+                    .await;
                 let message = outcome.err().map(|error| error.to_string());
-                let _ = state.update_mcp(|mcp| {
-                    mcp.enabled = message.is_none();
-                    mcp.last_error = message;
-                });
+                let _ = state.update_mcp(|mcp| mcp.last_error = message);
             }
         } else {
             state.manager.stop().await;
+            let _ = bill_mcp::ecosystem::remove(&state.runtime.paths);
             let _ = state.update_mcp(|mcp| {
                 mcp.enabled = false;
                 mcp.last_error = None;

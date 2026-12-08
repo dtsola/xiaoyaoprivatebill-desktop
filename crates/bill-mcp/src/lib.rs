@@ -5,6 +5,7 @@
 
 pub mod audit;
 pub mod auth;
+pub mod ecosystem;
 pub mod lifecycle;
 pub mod token;
 pub mod tools;
@@ -23,7 +24,10 @@ use rmcp::{tool, tool_handler, tool_router, ErrorData, ServerHandler};
 pub use auth::Auth;
 
 /// MCP 监听端口。只允许绑定回环地址。
-pub const DEFAULT_PORT: u16 = 17650;
+///
+/// 18101 是小遥生态规划里分配给账单的默认端口（小遥Claw 内置清单同值）；
+/// 用户可在设置里改，实际连接一律以约定文件里的 `mcpUrl` 为准。
+pub const DEFAULT_PORT: u16 = ecosystem::DEFAULT_PORT;
 
 /// MCP 路由前缀。
 pub const ROUTE_PATH: &str = "/mcp";
@@ -269,12 +273,20 @@ pub fn router(runtime: Arc<Runtime>) -> Router {
     Router::new().nest_service(ROUTE_PATH, mcp_service(runtime))
 }
 
-/// 构建带 Bearer + Origin 校验的 MCP Router。
+/// 构建带 Bearer + Origin 校验的 MCP Router（固定 token，测试用）。
 pub fn router_with_token(runtime: Arc<Runtime>, token: &str) -> Router {
+    router_with_auth(runtime, Auth::new(token))
+}
+
+/// 构建带鉴权的 MCP Router。
+///
+/// 生产路径传 [`Auth::from_file`]：token 从约定文件读，应用侧轮换密钥后
+/// 下一次请求立即生效，不需要重启服务。
+pub fn router_with_auth(runtime: Arc<Runtime>, auth: Auth) -> Router {
     Router::new()
         .nest_service(ROUTE_PATH, mcp_service(runtime))
         .layer(axum::middleware::from_fn_with_state(
-            Auth::new(token),
+            auth,
             auth::bearer_check,
         ))
         .layer(axum::extract::DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES))

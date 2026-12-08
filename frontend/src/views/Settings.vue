@@ -202,40 +202,42 @@
       </div>
     </div>
 
-    <!-- MCP 服务 -->
+    <!-- 小遥Claw 集成 -->
     <div v-if="agentOnly" class="mcp-section">
       <div class="mcp-card">
         <div class="mcp-row">
           <span class="mcp-label">{{ t('settings.mcp.status') }}</span>
-          <span class="mcp-status" :class="{ running: mcp.running }">
-            {{ mcp.running ? t('settings.mcp.running') : t('settings.mcp.stopped') }}
+          <span class="mcp-status" :class="{ running: mcpState === 'connected' }">
+            {{ statusLabel }}
           </span>
         </div>
         <div class="mcp-row">
-          <span class="mcp-label">{{ t('settings.mcp.endpoint') }}</span>
-          <code class="mcp-endpoint">{{ mcp.endpoint }}</code>
+          <span class="mcp-label">{{ t('settings.mcp.port') }}</span>
+          <input
+            v-model.number="portDraft"
+            class="mcp-port-input"
+            type="number"
+            min="1024"
+            max="65535"
+            :aria-label="t('settings.mcp.port')"
+          >
+          <button
+            class="mcp-btn"
+            :disabled="portSaving || portDraft === mcp.port"
+            @click="savePort"
+          >
+            {{ t('settings.mcp.portSave') }}
+          </button>
         </div>
-        <div v-if="mcp.running && mcp.token" class="mcp-row">
-          <span class="mcp-label">{{ t('settings.mcp.token') }}</span>
-          <code class="mcp-token">{{ mcp.token }}</code>
-          <button class="mcp-btn" @click="copyToken">{{ t('settings.mcp.copy') }}</button>
-        </div>
-        <div v-if="mcp.running && mcp.token" class="mcp-config">
-          <div class="mcp-config-head">
-            <span class="mcp-label">{{ t('settings.mcp.config') }}</span>
-            <button class="mcp-btn" @click="copyMcpConfig">{{ t('settings.mcp.copyConfig') }}</button>
-          </div>
-          <pre class="mcp-config-code">{{ mcpConfigJson }}</pre>
-          <p class="mcp-hint">
-            {{ t('settings.mcp.configHint') }}
-          </p>
-        </div>
+        <p class="mcp-hint">{{ t('settings.mcp.endpointHint') }} <code class="mcp-endpoint">{{ mcp.endpoint }}</code></p>
         <p v-if="mcp.last_error" class="mcp-error">{{ mcp.last_error }}</p>
         <div class="mcp-actions">
           <button class="mcp-btn primary" @click="toggleMcp">
             {{ mcp.enabled ? t('settings.mcp.disable') : t('settings.mcp.enable') }}
           </button>
-          <button class="mcp-btn" @click="rotateToken">{{ t('settings.mcp.rotate') }}</button>
+          <button class="mcp-btn" :disabled="!mcp.enabled" @click="rotateToken">
+            {{ t('settings.mcp.rotate') }}
+          </button>
         </div>
         <p class="mcp-hint">
           {{ t('settings.mcp.securityHint') }}
@@ -262,7 +264,7 @@
             <span class="claw-step-num">2</span>
             <div class="claw-step-body">
               <strong>{{ t('settings.claw.step2Title') }}</strong>
-              <p v-html="t('settings.claw.step2Desc')"></p>
+              <p>{{ t('settings.claw.step2Desc') }}</p>
             </div>
           </li>
           <li class="claw-step">
@@ -280,35 +282,10 @@
             </div>
           </li>
         </ol>
-        <p class="claw-shots-title">{{ t('settings.claw.shotsTitle') }}</p>
-        <div class="claw-shots">
-          <button
-            v-for="shot in clawShots"
-            :key="shot.src"
-            type="button"
-            class="claw-shot"
-            @click="previewShot = shot"
-          >
-            <img :src="shot.src" :alt="shot.alt" loading="lazy">
-            <span>{{ shot.caption }}</span>
-          </button>
-        </div>
         <div class="claw-guide-foot">
           <button class="mcp-btn" @click="openClawSite">{{ t('settings.claw.site') }}</button>
           <span>{{ t('settings.claw.runningHint') }}</span>
         </div>
-      </div>
-
-      <div
-        v-if="previewShot"
-        class="claw-preview"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="previewShot.caption"
-        @click.self="previewShot = null"
-      >
-        <button class="claw-preview-close" :aria-label="t('settings.claw.closePreview')" @click="previewShot = null">×</button>
-        <img :src="previewShot.src" :alt="previewShot.alt">
       </div>
     </div>
   </div>
@@ -358,42 +335,38 @@ const storage = ref({
   audit_bytes: 0
 })
 
-// MCP 服务状态
+// 小遥Claw 集成状态
 const mcp = ref({
   enabled: false,
+  allowed: false,
   running: false,
-  endpoint: 'http://127.0.0.1:17650/mcp',
-  token: '',
+  endpoint: 'http://127.0.0.1:18101/mcp',
+  port: 18101,
   last_error: null
 })
+// 端口草稿：保存时才落盘/重启
+const portDraft = ref(18101)
+const portSaving = ref(false)
 
-// 小遥Claw 接入实操截图（点击放大）
+/**
+ * 界面上只有两种用户能理解的状态：
+ * - 未允许（开关关着，约定文件不存在）
+ * - 已连接（开着且在听端口）
+ * 开着但起不来属于错误，文案走 last_error。
+ */
+const mcpState = computed(() => {
+  if (!mcp.value.enabled || !mcp.value.allowed) return 'not-allowed'
+  return mcp.value.running ? 'connected' : 'failed'
+})
+
+const statusLabel = computed(() => {
+  if (mcpState.value === 'connected') return t('settings.mcp.connected')
+  if (mcpState.value === 'failed') return t('settings.mcp.startFailed')
+  return t('settings.mcp.notAllowed')
+})
+
 const alipaySteps = computed(() => tm('settings.bills.alipaySteps'))
 const wechatSteps = computed(() => tm('settings.bills.wechatSteps'))
-
-const clawShots = computed(() => [
-  {
-    src: '/images/claw/01-add-mcp.png',
-    alt: t('settings.claw.shotAddAlt'),
-    caption: t('settings.claw.shotAddCaption')
-  },
-  {
-    src: '/images/claw/02-connected.png',
-    alt: t('settings.claw.shotConnectedAlt'),
-    caption: t('settings.claw.shotConnectedCaption')
-  },
-  {
-    src: '/images/claw/03-ask.png',
-    alt: t('settings.claw.shotAskAlt'),
-    caption: t('settings.claw.shotAskCaption')
-  },
-  {
-    src: '/images/claw/04-analysis.png',
-    alt: t('settings.claw.shotAnalysisAlt'),
-    caption: t('settings.claw.shotAnalysisCaption')
-  }
-])
-const previewShot = ref(null)
 
 let unlistenDragDrop = null
 let unlistenMcp = null
@@ -409,12 +382,8 @@ onMounted(async () => {
     await loadStorage()
   }
   await loadMcp()
-  unlistenMcp = await listen('desktop://mcp-status', async (event) => {
-    mcp.value = { ...mcp.value, ...event.payload, token: '' }
-    if (event.payload?.running) {
-      const config = await api.mcpConfig()
-      mcp.value = { ...mcp.value, ...config }
-    }
+  unlistenMcp = await listen('desktop://mcp-status', (event) => {
+    applyMcpStatus(event.payload)
   })
 })
 
@@ -509,18 +478,20 @@ async function openDataDir() {
   }
 }
 
-// ==================== MCP 服务 ====================
+// ==================== 小遥Claw 集成 ====================
+
+/** 把后端状态揉进本地视图；portDraft 只在用户没改过时跟随 */
+function applyMcpStatus(status) {
+  if (!status) return
+  mcp.value = { ...mcp.value, ...status }
+  portDraft.value = status.port
+}
 
 async function loadMcp() {
   try {
-    const status = await api.mcpStatus()
-    mcp.value = { ...mcp.value, ...status, token: '' }
-    if (status.running) {
-      const config = await api.mcpConfig()
-      mcp.value = { ...mcp.value, ...config }
-    }
+    applyMcpStatus(await api.mcpStatus())
   } catch (error) {
-    console.error('[Settings] 读取 MCP 状态失败:', error)
+    console.error('[Settings] 读取小遥Claw 集成状态失败:', error)
   }
 }
 
@@ -528,13 +499,11 @@ async function toggleMcp() {
   try {
     const next = !mcp.value.enabled
     const status = await api.mcpSetEnabled(next)
-    mcp.value = { ...mcp.value, ...status, token: '' }
-    if (status.running) {
-      const config = await api.mcpConfig()
-      mcp.value = { ...mcp.value, ...config }
-      uiStore.showSuccess(t('settings.mcp.enabledToast'))
-    } else if (status.last_error) {
+    applyMcpStatus(status)
+    if (status.last_error) {
       uiStore.showError(status.last_error)
+    } else if (status.running) {
+      uiStore.showSuccess(t('settings.mcp.enabledToast'))
     } else {
       uiStore.showSuccess(t('settings.mcp.disabledToast'))
     }
@@ -543,46 +512,34 @@ async function toggleMcp() {
   }
 }
 
-async function rotateToken() {
+async function savePort() {
+  const port = Number(portDraft.value)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    uiStore.showError(t('settings.mcp.portInvalid'))
+    portDraft.value = mcp.value.port
+    return
+  }
+  portSaving.value = true
   try {
-    const config = await api.mcpRotateToken()
-    mcp.value = { ...mcp.value, ...config }
+    const status = await api.mcpSetPort(port)
+    applyMcpStatus(status)
+    uiStore.showSuccess(t('settings.mcp.portSaved'))
+  } catch (error) {
+    portDraft.value = mcp.value.port
+    uiStore.showError(t('settings.mcp.opFailed') + ': ' + error.message)
+  } finally {
+    portSaving.value = false
+  }
+}
+
+async function rotateToken() {
+  if (!window.confirm(t('settings.mcp.rotateConfirm'))) return
+  try {
+    const status = await api.mcpRotateToken()
+    applyMcpStatus(status)
     uiStore.showSuccess(t('settings.mcp.tokenRotated'))
   } catch (error) {
     uiStore.showError(t('settings.mcp.rotateFailed') + ': ' + error.message)
-  }
-}
-
-async function copyToken() {
-  try {
-    await navigator.clipboard.writeText(mcp.value.token)
-    uiStore.showSuccess(t('settings.mcp.tokenCopied'))
-  } catch (error) {
-    uiStore.showError(t('settings.mcp.copyFailed') + ': ' + error.message)
-  }
-}
-
-// 小遥Claw 标准 MCP 服务格式：http 传输 + Bearer Token
-const mcpConfigJson = computed(() =>
-  JSON.stringify(
-    {
-      type: 'http',
-      url: mcp.value.endpoint,
-      headers: {
-        Authorization: `Bearer ${mcp.value.token}`
-      }
-    },
-    null,
-    2
-  )
-)
-
-async function copyMcpConfig() {
-  try {
-    await navigator.clipboard.writeText(mcpConfigJson.value)
-    uiStore.showSuccess(t('settings.mcp.configCopied'))
-  } catch (error) {
-    uiStore.showError(t('settings.mcp.copyFailed') + ': ' + error.message)
   }
 }
 

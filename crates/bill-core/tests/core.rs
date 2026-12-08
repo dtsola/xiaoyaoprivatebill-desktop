@@ -60,7 +60,7 @@ fn settings_fall_back_to_defaults_when_missing() {
     assert!(settings.desktop.close_to_tray);
     assert!(!settings.desktop.close_hint_shown);
     assert!(!settings.mcp.enabled);
-    assert_eq!(settings.mcp.port, 17650);
+    assert_eq!(settings.mcp.port, 18101);
     assert!(settings.mcp.last_error.is_none());
     assert!(settings.data.parity_filenames);
     assert!(settings.data.snapshot_before_clear);

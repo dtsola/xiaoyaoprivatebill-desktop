@@ -77,9 +77,18 @@ impl DataPaths {
         self.base.join("meta.json")
     }
 
-    /// `mcp_token`。
-    pub fn mcp_token_file(&self) -> PathBuf {
-        self.base.join("mcp_token")
+    /// 小遥Claw 集成约定文件：`<用户应用数据根>/xiaoyao-ecosystem/xiaoyaoprivatebill.json`。
+    ///
+    /// 注意它**不在**应用自己的数据目录里，而是平台公共目录——小遥Claw 只认
+    /// 这一个固定位置（见小遥Claw 侧「约定文件」契约）：
+    /// - Windows `%APPDATA%`（Tauri data_dir 就是它）
+    /// - macOS `~/Library/Application Support`（同上）
+    /// - Linux 按契约走 `$XDG_CONFIG_HOME`，而 Tauri data_dir 是
+    ///   `~/.local/share`，所以这里显式改道
+    pub fn ecosystem_contract_file(&self) -> PathBuf {
+        let root = ecosystem_root(self.base.as_path());
+        root.join("xiaoyao-ecosystem")
+            .join("xiaoyaoprivatebill.json")
     }
 
     /// `audit.jsonl`。
@@ -102,5 +111,27 @@ impl DataPaths {
             })?;
         }
         Ok(())
+    }
+}
+
+/// 约定文件所在的平台根目录。
+///
+/// Windows / macOS 直接用应用数据目录的父目录（`%APPDATA%` /
+/// `~/Library/Application Support`）；Linux 按契约走配置根。
+fn ecosystem_root(base: &Path) -> PathBuf {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = base;
+        if let Some(config) = std::env::var_os("XDG_CONFIG_HOME") {
+            let config = PathBuf::from(config);
+            if !config.as_os_str().is_empty() {
+                return config;
+            }
+        }
+        return PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config");
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        base.parent().unwrap_or(base).to_path_buf()
     }
 }

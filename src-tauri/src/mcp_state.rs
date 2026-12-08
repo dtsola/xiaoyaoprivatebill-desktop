@@ -14,6 +14,8 @@ use crate::shell_i18n::{normalize_locale, shell_labels};
 pub struct McpState {
     /// 数据运行时。
     pub runtime: Arc<bill_api::Runtime>,
+    /// 应用版本（写进约定文件，供小遥Claw 展示）。
+    pub app_version: String,
     /// 生命周期管理器。
     pub manager: McpManager,
     settings: Mutex<Settings>,
@@ -24,11 +26,12 @@ pub struct McpState {
 
 impl McpState {
     /// 从 `settings.json` 构造。
-    pub fn new(runtime: Arc<bill_api::Runtime>, paths: &DataPaths) -> Self {
+    pub fn new(runtime: Arc<bill_api::Runtime>, paths: &DataPaths, app_version: String) -> Self {
         let settings = Settings::load(&paths.settings_file()).unwrap_or_default();
         let manager = McpManager::new(runtime.clone(), settings.mcp.port);
         Self {
             runtime,
+            app_version,
             manager,
             settings: Mutex::new(settings),
             tray_item: Mutex::new(None),
@@ -124,10 +127,14 @@ impl McpState {
     }
 
     /// 状态响应（供命令与前端使用）。
+    ///
+    /// `allowed` = 约定文件存在，即小遥Claw 已能看到这款应用；
+    /// `running` = 服务真的在听端口。两者都成立才是「已连接」。
     pub fn status(&self) -> Value {
         let mcp = self.mcp_settings();
         json!({
             "enabled": mcp.enabled,
+            "allowed": bill_mcp::ecosystem::read(&self.runtime.paths).is_some(),
             "running": self.manager.is_running(),
             "port": mcp.port,
             "endpoint": format!("http://127.0.0.1:{}/mcp", mcp.port),
